@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Spider Clock</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%;
+    background: #000;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+  }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+
+// Responsive size
+const SIZE = Math.min(window.innerWidth, window.innerHeight, 700);
+canvas.width = canvas.height = SIZE;
+const cx = SIZE / 2, cy = SIZE / 2;
+const R = SIZE * 0.42; // clock radius
+
+// Color palette matching the image
+const C = {
+  bg:      '#000000',
+  orange:  '#E87020',
+  bright:  '#FF9F3A',
+  dim:     '#A04010',
+  faint:   '#5A2A08',
+  red:     '#FF3300',
+  glow1:   'rgba(232,112,32,0.35)',
+  glow2:   'rgba(232,112,32,0.08)',
+};
+
+function glow(color, blur) {
+  ctx.shadowColor = color; ctx.shadowBlur = blur;
+}
+function noGlow() { ctx.shadowBlur = 0; ctx.shadowColor = 'transparent'; }
+
+// ─── BACKGROUND RADIAL GLOW ──────────────────────────────────────────────────
+function drawBackground() {
+  // Deep orange radial gradient center glow like in the image
+  const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R * 1.1);
+  g.addColorStop(0,   'rgba(100,40,5,0.55)');
+  g.addColorStop(0.4, 'rgba(60,20,2,0.30)');
+  g.addColorStop(1,   'rgba(0,0,0,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, SIZE, SIZE);
+}
+
+// ─── GEAR ────────────────────────────────────────────────────────────────────
+function drawGear(x, y, outerR, innerR, teeth, rot, alpha=1, filled=false) {
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(x, y);
+  ctx.rotate(rot);
+
+  // Gear teeth
+  ctx.beginPath();
+  for (let i = 0; i < teeth; i++) {
+    const a1 = (i       / teeth) * Math.PI * 2;
+    const a2 = ((i+0.35)/ teeth) * Math.PI * 2;
+    const a3 = ((i+0.65)/ teeth) * Math.PI * 2;
+    const a4 = ((i+1)   / teeth) * Math.PI * 2;
+    ctx.lineTo(Math.cos(a1)*innerR, Math.sin(a1)*innerR);
+    ctx.lineTo(Math.cos(a2)*outerR, Math.sin(a2)*outerR);
+    ctx.lineTo(Math.cos(a3)*outerR, Math.sin(a3)*outerR);
+    ctx.lineTo(Math.cos(a4)*innerR, Math.sin(a4)*innerR);
+  }
+  ctx.closePath();
+  if (filled) {
+    ctx.fillStyle = C.faint;
+    ctx.fill();
+  }
+  ctx.strokeStyle = C.dim;
+  ctx.lineWidth = SIZE * 0.003;
+  glow(C.orange, 8);
+  ctx.stroke();
+  noGlow();
+
+  // Inner ring
+  ctx.beginPath();
+  ctx.arc(0, 0, innerR * 0.75, 0, Math.PI*2);
+  ctx.strokeStyle = C.dim;
+  ctx.lineWidth = SIZE * 0.002;
+  ctx.stroke();
+
+  // Hub circle
+  ctx.beginPath();
+  ctx.arc(0, 0, innerR * 0.22, 0, Math.PI*2);
+  ctx.strokeStyle = C.orange;
+  ctx.lineWidth = SIZE * 0.003;
+  glow(C.orange, 6);
+  ctx.stroke();
+  noGlow();
+
+  // Spokes
+  const nSpokes = teeth > 12 ? 6 : 5;
+  for (let s = 0; s < nSpokes; s++) {
+    const sa = (s / nSpokes) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(sa)*innerR*0.22, Math.sin(sa)*innerR*0.22);
+    ctx.lineTo(Math.cos(sa)*innerR*0.72, Math.sin(sa)*innerR*0.72);
+    ctx.strokeStyle = C.faint;
+    ctx.lineWidth = SIZE * 0.0025;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ─── CLOCK FACE ──────────────────────────────────────────────────────────────
+function drawClockFace() {
+  // Outer ring
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, 0, Math.PI*2);
+  ctx.strokeStyle = C.dim;
+  ctx.lineWidth = SIZE * 0.004;
+  glow(C.orange, 12);
+  ctx.stroke();
+  noGlow();
+
+  // Inner ring (thin)
+  ctx.beginPath();
+  ctx.arc(cx, cy, R * 0.92, 0, Math.PI*2);
+  ctx.strokeStyle = C.faint;
+  ctx.lineWidth = SIZE * 0.002;
+  ctx.stroke();
+
+  // Tick marks + numbers
+  for (let i = 0; i < 60; i++) {
+    const angle = (i / 60) * Math.PI * 2 - Math.PI / 2;
+    const isHour = i % 5 === 0;
+    const inner = isHour ? R * 0.84 : R * 0.89;
+    const outer = R * 0.93;
+    ctx.beginPath();
+    ctx.moveTo(cx + Math.cos(angle)*inner, cy + Math.sin(angle)*inner);
+    ctx.lineTo(cx + Math.cos(angle)*outer, cy + Math.sin(angle)*outer);
+    ctx.strokeStyle = isHour ? C.orange : C.dim;
+    ctx.lineWidth = isHour ? SIZE*0.004 : SIZE*0.002;
+    if (isHour) glow(C.orange, 5);
+    ctx.stroke();
+    noGlow();
+  }
+
+  // Hour numbers
+  const fs = SIZE * 0.038;
+  ctx.font = `bold ${fs}px 'Georgia', serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let h = 1; h <= 12; h++) {
+    const angle = (h / 12) * Math.PI * 2 - Math.PI / 2;
+    const nr = R * 0.78;
+    const nx = cx + Math.cos(angle) * nr;
+    const ny = cy + Math.sin(angle) * nr;
+    glow(C.orange, 10);
+    ctx.fillStyle = C.bright;
+    ctx.fillText(h, nx, ny);
+    noGlow();
+  }
+}
+
+// ─── WEB THREADS ─────────────────────────────────────────────────────────────
+function drawWeb() {
+  ctx.save();
+  ctx.globalAlpha = 0.10;
+  const spokes = 16, rings = 6;
+  for (let s = 0; s < spokes; s++) {
+    const a = (s / spokes) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(cx + Math.cos(a)*R*0.9, cy + Math.sin(a)*R*0.9);
+    ctx.strokeStyle = C.orange; ctx.lineWidth = 1; ctx.stroke();
+  }
+  for (let r = 1; r <= rings; r++) {
+    const rr = (r / rings) * R * 0.75;
+    ctx.beginPath();
+    for (let s = 0; s <= spokes; s++) {
+      const a = (s / spokes) * Math.PI * 2;
+      s === 0
+        ? ctx.moveTo(cx + Math.cos(a)*rr, cy + Math.sin(a)*rr)
+        : ctx.lineTo(cx + Math.cos(a)*rr, cy + Math.sin(a)*rr);
+    }
+    ctx.closePath();
+    ctx.strokeStyle = C.orange; ctx.lineWidth = 0.8; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// ─── SPIDER LEG (jointed) ────────────────────────────────────────────────────
+// Draws a realistic jointed spider leg as a clock hand
+function drawClockLeg(ox, oy, angle, totalLen, thick, color, bendDir=1) {
+  // femur → patella → tibia
+  const f  = totalLen * 0.38;
+  const ti = totalLen * 0.36;
+  const ta = totalLen * 0.26;
+
+  const bend1 = angle + bendDir * 0.28;
+  const bend2 = angle + bendDir * 0.05;
+
+  const j1x = ox + Math.cos(angle) * f;
+  const j1y = oy + Math.sin(angle) * f;
+  const j2x = j1x + Math.cos(bend1) * ti;
+  const j2y = j1y + Math.sin(bend1) * ti;
+  const tx  = j2x + Math.cos(bend2) * ta;
+  const ty  = j2y + Math.sin(bend2) * ta;
+
+  ctx.beginPath();
+  ctx.moveTo(ox, oy);
+  ctx.lineTo(j1x, j1y);
+  ctx.lineTo(j2x, j2y);
+  ctx.lineTo(tx, ty);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = thick;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  glow(color, 18);
+  ctx.stroke();
+  noGlow();
+
+  // Joint dots
+  [{ x: j1x, y: j1y }, { x: j2x, y: j2y }].forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, thick * 0.9, 0, Math.PI*2);
+    ctx.fillStyle = color;
+    glow(color, 8);
+    ctx.fill();
+    noGlow();
+  });
+
+  // Tip
+  ctx.beginPath();
+  ctx.arc(tx, ty, thick * 0.6, 0, Math.PI*2);
+  ctx.fillStyle = C.bright;
+  glow(C.bright, 10);
+  ctx.fill();
+  noGlow();
+}
+
+// ─── DECORATIVE IDLE LEG ─────────────────────────────────────────────────────
+function drawIdleLeg(ox, oy, angle, len, thick) {
+  const f  = len * 0.40;
+  const ti = len * 0.35;
+  const ta = len * 0.25;
+  // Signature spider S-curve
+  const a2 = angle + 0.45;
+  const a3 = angle + 0.10;
+
+  const j1x = ox + Math.cos(angle)*f,  j1y = oy + Math.sin(angle)*f;
+  const j2x = j1x + Math.cos(a2)*ti,   j2y = j1y + Math.sin(a2)*ti;
+  const tx  = j2x + Math.cos(a3)*ta,   ty  = j2y + Math.sin(a3)*ta;
+
+  ctx.beginPath();
+  ctx.moveTo(ox, oy); ctx.lineTo(j1x, j1y);
+  ctx.lineTo(j2x, j2y); ctx.lineTo(tx, ty);
+  ctx.strokeStyle = C.dim;
+  ctx.lineWidth = thick;
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  glow(C.dim, 6);
+  ctx.stroke();
+  noGlow();
+}
+
+// ─── SPIDER BODY ─────────────────────────────────────────────────────────────
+function drawSpider(bx, by) {
+  // ── abdomen ──
+  const abdR = SIZE * 0.072;
+  ctx.beginPath();
+  ctx.ellipse(bx, by + abdR*1.05, abdR*0.78, abdR, 0, 0, Math.PI*2);
+  ctx.strokeStyle = C.orange;
+  ctx.lineWidth = SIZE * 0.005;
+  glow(C.orange, 22);
+  ctx.stroke();
+  noGlow();
+
+  // Abdomen hourglass mark (like in image)
+  ctx.beginPath();
+  ctx.moveTo(bx, by + abdR*0.25);
+  ctx.bezierCurveTo(bx+abdR*0.5, by+abdR*0.7,  bx+abdR*0.5, by+abdR*1.4, bx, by+abdR*1.85);
+  ctx.bezierCurveTo(bx-abdR*0.5, by+abdR*1.4,  bx-abdR*0.5, by+abdR*0.7, bx, by+abdR*0.25);
+  ctx.strokeStyle = C.dim;
+  ctx.lineWidth = SIZE * 0.003;
+  ctx.stroke();
+
+  // ── cephalothorax (head) ──
+  const hR = SIZE * 0.045;
+  ctx.beginPath();
+  ctx.ellipse(bx, by - hR*0.1, hR*0.85, hR, 0, 0, Math.PI*2);
+  ctx.strokeStyle = C.bright;
+  ctx.lineWidth = SIZE * 0.005;
+  glow(C.bright, 25);
+  ctx.stroke();
+  noGlow();
+
+  // ── eyes ──
+  const eyeOff = hR * 0.42;
+  [[-eyeOff, -hR*0.35], [eyeOff, -hR*0.35]].forEach(([ex, ey]) => {
+    ctx.beginPath();
+    ctx.arc(bx+ex, by+ey, SIZE*0.009, 0, Math.PI*2);
+    ctx.fillStyle = C.bright;
+    glow(C.bright, 14);
+    ctx.fill();
+    noGlow();
+  });
+
+  // pedipalp (fangs) tiny
+  [[-1, 1], [1, 1]].forEach(([sx]) => {
+    ctx.beginPath();
+    ctx.moveTo(bx + sx*hR*0.5, by - hR*0.8);
+    ctx.lineTo(bx + sx*hR*0.75, by - hR*1.3);
+    ctx.strokeStyle = C.dim;
+    ctx.lineWidth = SIZE*0.003;
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  });
+}
+
+// ─── GEAR LAYOUT ─────────────────────────────────────────────────────────────
+// Match image: 2 large gears lower-left & lower-right, 1 center-bottom, 2 sides
+const u = SIZE / 500;
+const gearDefs = [
+  // Large gears flanking center-bottom (most prominent in image)
+  { dx: -72*u, dy:  85*u, oR: 48*u, iR: 38*u, teeth: 18, dir:  1, a: 0.80 },
+  { dx:  72*u, dy:  85*u, oR: 48*u, iR: 38*u, teeth: 18, dir: -1, a: 0.80 },
+  // Center bottom gear
+  { dx:   0,   dy: 148*u, oR: 32*u, iR: 25*u, teeth: 13, dir:  1, a: 0.65 },
+  // Side small gears
+  { dx:-118*u, dy:  25*u, oR: 24*u, iR: 19*u, teeth:  9, dir: -1, a: 0.55 },
+  { dx: 118*u, dy:  25*u, oR: 24*u, iR: 19*u, teeth:  9, dir:  1, a: 0.55 },
+  // Extra tiny corner gears
+  { dx: -95*u, dy: 138*u, oR: 17*u, iR: 13*u, teeth:  8, dir: -1, a: 0.45 },
+  { dx:  95*u, dy: 138*u, oR: 17*u, iR: 13*u, teeth:  8, dir:  1, a: 0.45 },
+];
+
+// ─── MAIN DRAW LOOP ───────────────────────────────────────────────────────────
+function draw() {
+  ctx.clearRect(0, 0, SIZE, SIZE);
+  drawBackground();
+
+  const now = new Date();
+  const ms  = now.getMilliseconds();
+  const sec = now.getSeconds() + ms / 1000;
+  const min = now.getMinutes() + sec / 60;
+  const hr  = (now.getHours() % 12) + min / 60;
+
+  const secA = (sec / 60) * Math.PI*2 - Math.PI/2;
+  const minA = (min / 60) * Math.PI*2 - Math.PI/2;
+  const hrA  = (hr  / 12) * Math.PI*2 - Math.PI/2;
+  const gearRot = sec * 0.12; // gear base rotation
+
+  // --- gears (behind everything) ---
+  gearDefs.forEach((g, i) => {
+    drawGear(cx + g.dx, cy + g.dy, g.oR, g.iR, g.teeth,
+             gearRot * g.dir * (1 + i*0.18), g.a, true);
+  });
+
+  // --- web ---
+  drawWeb();
+
+  // --- clock face ---
+  drawClockFace();
+
+  // Spider body center
+  const spx = cx, spy = cy - SIZE*0.015;
+  const attachX = spx, attachY = spy - SIZE*0.028; // top of cephalothorax
+
+  // --- 4 decorative idle legs (static-ish, slow sway) ---
+  const sway = Math.sin(Date.now() * 0.0005) * 0.06;
+  const idleL = [
+    { ax: spx - SIZE*0.018, ay: spy+SIZE*0.01, angle: Math.PI*0.60 + sway, len: R*0.50 },
+    { ax: spx - SIZE*0.018, ay: spy+SIZE*0.03, angle: Math.PI*0.82 + sway, len: R*0.45 },
+    { ax: spx + SIZE*0.018, ay: spy+SIZE*0.01, angle: Math.PI*0.40 - sway, len: R*0.50 },
+    { ax: spx + SIZE*0.018, ay: spy+SIZE*0.03, angle: Math.PI*0.18 - sway, len: R*0.45 },
+  ];
+  idleL.forEach(l => drawIdleLeg(l.ax, l.ay, l.angle, l.len, SIZE*0.003));
+
+  // --- CLOCK HAND LEGS ---
+  // Hour hand — thick, short, bright
+  drawClockLeg(attachX, attachY, hrA, R * 0.52, SIZE*0.007, C.bright, 1);
+  // Minute hand — medium
+  drawClockLeg(attachX, attachY, minA, R * 0.75, SIZE*0.005, C.orange, -1);
+  // Second hand — thin, long, red-orange
+  drawClockLeg(attachX, attachY, secA, R * 0.88, SIZE*0.003, C.red,  1);
+
+  // --- spider body on top ---
+  drawSpider(spx, spy);
+
+  // Center pivot dot
+  ctx.beginPath();
+  ctx.arc(spx, spy, SIZE*0.012, 0, Math.PI*2);
+  ctx.fillStyle = C.bright;
+  glow(C.bright, 20);
+  ctx.fill();
+  noGlow();
+
+  requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+</body>
+</html>
